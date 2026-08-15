@@ -38,6 +38,15 @@
         "title": "Java Core Document"
       }
     ]
+  },{
+    "category": "Java web",
+    "folder": "Java web",
+    "items": [
+      {
+        "slug": "Servlet",
+        "title": "Servlet"
+      }
+    ]
   },
   {
     "category": "Database Knowledge",

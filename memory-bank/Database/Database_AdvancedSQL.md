@@ -187,6 +187,9 @@ ORDER BY total_spent DESC;
 
 ---
 
+# 4. Database performance
+
+
 # Tổng kết
 
 | Đối tượng | Vai trò chính | Trường hợp sử dụng |
