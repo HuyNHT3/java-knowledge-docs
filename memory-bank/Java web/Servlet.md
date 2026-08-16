@@ -47,11 +47,11 @@ Thiết kế chuẩn:
 
 ## 3. Các thành phần nền tảng khác
 *   **Servlet/Filter/Listener**:
-    *   **Servlet**: Xử lý request HTTP.
+    *   **Servlet**: Servlet là một Java API/component dùng để xử lý HTTP request và tạo HTTP response. Nó là nền tảng mà Spring MVC sử dụng để xây dựng web application truyền thống.
     *   **Filter**: Chặn/xử lý request/response trước hoặc sau khi đến Servlet.
     *   **Listener**: Lắng nghe sự kiện trong ứng dụng web.
 *   **Maven/Gradle**: Công cụ quản lý phụ thuộc (dependency) và xây dựng dự án.
 *   **Application Server (vd: Tomcat)**: Môi trường chạy các ứng dụng Java Web (Servlet Container).
 
-## 4. RESFul Service đơn giản
+## 5. RESFul Service đơn giản
 * Link: https://spring-io.translate.goog/guides/gs/rest-service?_x_tr_sl=en&_x_tr_tl=vi&_x_tr_hl=vi&_x_tr_pto=tc&_x_tr_hist=true
