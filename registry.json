@@ -49,6 +49,10 @@
       {
         "slug": "RESFull Service",
         "title": "RESFull Service"
+      },
+      {
+        "slug": "Deployment",
+        "title": "Deployment"
       }
     ]
   },
@@ -67,6 +71,10 @@
       {
         "slug": "Database_AdvancedSQL",
         "title": "Database Advanced SQL & Objects"
+      },
+      {
+        "slug": "PostgreSQL",
+        "title": "PostgreSQL"
       }
     ]
   }
