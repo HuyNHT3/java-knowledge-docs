@@ -77,5 +77,23 @@
         "title": "PostgreSQL"
       }
     ]
+  },
+  {
+    "category": "Web Foundation",
+    "folder": "Java web",
+    "items": [
+      {
+        "slug": "FE Knowledge Base",
+        "title": "Web Foundation"
+      },
+      {
+        "slug": "Javascript",
+        "title": "Javascript Foundation"
+      },
+      {
+        "slug": "Javascript Exercise",
+        "title": "Javascript Exercise"
+      }
+    ]
   }
 ]
