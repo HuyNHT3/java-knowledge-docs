@@ -457,4 +457,34 @@ public class TestController {
    * **URL:** `http://localhost:8080/api/test/secure`
    * **Header:**
      * `Authorization`: `Bearer <token_vừa_copy>`
-   * **Kết quả:** `Xác thực thành công! Bạn đã truy cập được API được bảo mật.`
+   * **Kết quả:** `Xác thực thành công! Bạn đã truy cập được API được bảo mật.`+
+
+4. **Tổ chức thư mục:**
+```text
+my-spring-boot-app/
+├── src/
+│   ├── main/
+│   │   ├── java/
+│   │   │   └── com/
+│   │   │       └── example/
+│   │   │           └── demo/
+│   │   │               ├── DemoApplication.java
+│   │   │               ├── config/
+│   │   │               │   └── SecurityConfig.java
+│   │   │               ├── controller/
+│   │   │               │   ├── AuthController.java
+│   │   │               │   └── TestController.java
+│   │   │               ├── entity/
+│   │   │               │   └── User.java
+│   │   │               ├── repository/
+│   │   │               │   └── UserRepository.java
+│   │   │               ├── security/
+│   │   │               │   ├── JwtAuthenticationFilter.java
+│   │   │               │   └── JwtService.java
+│   │   │               └── service/
+│   │   │                   └── DomainUserDetailsService.java
+│   │   │
+│   │   └── resources/
+│   │       └── application.properties
+│   │
+└── pom.xml
