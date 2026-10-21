@@ -53,7 +53,12 @@
       {
         "slug": "Deployment",
         "title": "Deployment"
+      },
+      {
+        "slug": "Security and JWT",
+        "title": "Security and JWT Token for Authentication"
       }
+
     ]
   },
   {
