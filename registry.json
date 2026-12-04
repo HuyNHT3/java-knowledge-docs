@@ -100,5 +100,15 @@
         "title": "Javascript Exercise"
       }
     ]
+  },
+  {
+    "category": "Vite for React",
+    "folder": "React Vite",
+    "items": [
+      {
+        "slug": "Vite",
+        "title": "Vite for React"
+      }
+    ]
   }
 ]
