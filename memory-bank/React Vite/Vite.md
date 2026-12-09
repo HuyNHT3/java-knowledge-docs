@@ -233,3 +233,193 @@ export default defineConfig({
 1. Đọc file `package.json` và liệt kê chức năng của từng script có sẵn (`dev`, `build`, `lint`, `preview`).
 2. Đặt một tệp ảnh mẫu vào thư mục `public/` (ví dụ `public/banner-demo.png`) và thử hiển thị nó trong `src/App.jsx` bằng đường dẫn `/banner-demo.png`. Giải thích ngắn gọn tại sao dùng đường dẫn bắt đầu bằng `/`.
 3. Chạy lệnh tạo bản build (`npm run build`), kiểm tra thư mục đầu ra được sinh ra (`dist/`) và chạy `npm run preview` để xem trước bản đã build.
+
+
+## BUỔI 3: JSX VÀ CÁCH REACT RENDER GIAO DIỆN
+
+### 1. Lý thuyết & Giải thích
+
+#### 1.1. JSX (JavaScript XML) là gì?
+- **JSX** là cú pháp mở rộng cho phép viết cấu trúc giống HTML ngay bên trong file JavaScript.
+- Trình duyệt không đọc được trực tiếp JSX. Trong môi trường Vite, trình biên dịch (như SWC hoặc Babel) chuyển đổi mã JSX thành các lời gọi hàm tạo phần tử (như `_jsx(...)` hoặc `React.createElement(...)`).
+- Các lời gọi này tạo ra cấu trúc cây phần tử nhẹ trong bộ nhớ (thường gọi là **Virtual DOM / React Elements**). React dùng cây này để so sánh thay đổi và cập nhật phần tương ứng trên **DOM thật** của trình duyệt.
+
+#### 1.2. Các quy tắc bắt buộc khi viết JSX
+1. **Trả về một phần tử gốc duy nhất:**
+   - Một function component hoặc biểu thức JSX chỉ trả về **một node gốc** ở cấp cao nhất.
+   - Nếu có nhiều thẻ ngang hàng, cần bọc trong một thẻ cha (ví dụ `<div>`) hoặc dùng **Fragment** (`<Fragment>` hoặc cú pháp rút gọn `<> ... </>`). Fragment giúp nhóm phần tử mà không sinh thêm thẻ HTML dư thừa trên DOM.
+2. **Đóng thẻ đầy đủ:**
+   - Mọi thẻ đều phải có thẻ đóng tương ứng hoặc tự đóng với dấu `/` ở cuối (`<img />`, `<input />`, `<br />`, `<hr />`).
+3. **Tên thuộc tính theo chuẩn `camelCase`:**
+   - Vì JSX biên dịch thành JavaScript nên một số tên thuộc tính trùng từ khóa JS hoặc chứa dấu gạch ngang phải đổi tên:
+     - `class` -> `className`
+     - `for` -> `htmlFor`
+     - `tabindex` -> `tabIndex`
+     - `onclick` -> `onClick`
+     - `readonly` -> `readOnly`
+4. **Nhúng biểu thức JavaScript bằng cặp ngoặc nhọn `{}`:**
+   - Bên trong `{}` có thể đặt **biểu thức trả về giá trị**: tên biến, phép tính số học, phép nối chuỗi, gọi hàm, toán tử điều kiện (`? :`), truy cập thuộc tính object/array.
+   - **Không** đặt câu lệnh điều khiển khối như `if (...) { ... }`, `for (...) { ... }`, `switch (...) { ... }` trực tiếp bên trong `{}` của JSX.
+   - Giá trị boolean (`true`, `false`), `null`, hoặc `undefined` khi render trực tiếp trong JSX sẽ không hiển thị gì trên màn hình (trừ trường hợp dùng toán tử `&&` với số `0` ở vế trái sẽ in ra `0`).
+5. **Inline `style` truyền dưới dạng Object:**
+   - Thuộc tính `style` nhận một JavaScript object (`style={{ color: "red", marginTop: "12px" }}`), trong đó cặp ngoặc nhọn ngoài là biểu thức JSX và cặp ngoặc nhọn trong là object JS.
+   - Tên thuộc tính CSS viết theo `camelCase` (ví dụ `backgroundColor`, `fontSize`, `borderRadius`). Giá trị số không có đơn vị thường được React tự hiểu là `px` cho các thuộc tính kích thước/khoảng cách phổ biến.
+
+---
+
+### 2. Code minh họa
+
+#### 2.1. Sử dụng Fragment, biểu thức `{}` và thẻ tự đóng trong Component
+```jsx
+function StudentBadge() {
+  const fullName = "Trần Minh Khoa";
+  const cohort = "K49";
+  const completedCredits = 18;
+  const totalCredits = 24;
+  const avatarUrl = "[https://via.placeholder.com/120](https://via.placeholder.com/120)";
+  const isActive = true;
+
+  const statusStyle = {
+    backgroundColor: isActive ? "#dcfce7" : "#fee2e2",
+    color: isActive ? "#166534" : "#991b1b",
+    padding: "4px 10px",
+    borderRadius: "999px",
+    fontWeight: 600,
+    fontSize: "13px",
+  };
+
+  return (
+    <>
+      <section className="profile-card">
+        <img
+          src={avatarUrl}
+          alt={`Ảnh đại diện của ${fullName}`}
+          className="profile-avatar"
+        />
+        <h2>{fullName.toUpperCase()}</h2>
+        <p>Khóa: {cohort}</p>
+        <p>
+          Tiến độ tín chỉ: {completedCredits}/{totalCredits} (
+          {Math.round((completedCredits / totalCredits) * 100)}%)
+        </p>
+
+        <label htmlFor="note-input" className="note-label">
+          Ghi chú học tập:
+        </label>
+        <input
+          id="note-input"
+          type="text"
+          placeholder="Nhập ghi chú..."
+          className="note-input"
+        />
+
+        <div className="status-row">
+          <span style={statusStyle}>
+            {isActive ? "Đang theo học" : "Tạm nghỉ"}
+          </span>
+        </div>
+      </section>
+    </>
+  );
+}
+
+export default StudentBadge;
+```
+
+### Tách hàm định dạng dữ liệu để giữ JSX gọn gàng
+
+```jsx
+function formatPriceVND(amount) {
+  return `${amount.toLocaleString("vi-VN")} ₫`;
+}
+
+function ProductPreview() {
+  const productName = "Bàn phím cơ 75%";
+  const basePrice = 1450000;
+  const discountPercent = 15;
+  const finalPrice = basePrice * (1 - discountPercent / 100);
+
+  return (
+    <article className="product-box">
+      <h3>{productName}</h3>
+      <p className="price-original">Giá gốc: {formatPriceVND(basePrice)}</p>
+      <p
+        className="price-sale"
+        style={{ color: "#d97706", fontWeight: "bold", fontSize: "18px" }}
+      >
+        Giá ưu đãi (-{discountPercent}%): {formatPriceVND(finalPrice)}
+      </p>
+    </article>
+  );
+}
+
+export default ProductPreview;
+```
+
+## BÀI TẬP THỰC HÀNH BUỔI 3: VIẾT JSX CHUẨN QUY TẮC
+
+### Bài tập 1: Sửa lỗi cú pháp JSX phổ biến
+Cho đoạn code sau đang gặp lỗi khi biên dịch/render trong React:
+
+```jsx
+function BrokenCard() {
+  const title = "Khóa học nền tảng";
+  const views = 350;
+
+  return (
+    <div class="card">
+      <img src="[https://via.placeholder.com/150](https://via.placeholder.com/150)">
+      <label for="email-field">Email</label>
+      <input id="email-field" type="email">
+      <h2>{title}</h2>
+      <p>Lượt xem nhân đôi: {if (views > 100) { return views * 2; }}</p>
+      <p style="color: blue; font-size: 16px;">Trạng thái: Đang mở</p>
+    </div>
+    <p>Ghi chú thêm nằm ngoài thẻ gốc</p>
+  )
+}
+```
+
+## BÀI TẬP BỔ SUNG BUỔI 3: VIẾT JSX CHUẨN QUY TẮC
+
+### Bài tập 4: Thẻ thông tin thời tiết / lịch trình trong ngày (Biểu thức & Inline Style động)
+Tạo component `DailySummary.jsx` và hiển thị trong `App.jsx` với các yêu cầu sau:
+
+1. Khai báo các biến thông tin cho một ngày: `city` (tên thành phố), `temperature` (nhiệt độ °C), `humidity` (độ ẩm %), `isRaining` (boolean), `tasksCount` (số công việc cần làm), `completedCount` (số việc đã xong).
+2. Sử dụng **Fragment (`<>...</>`)** làm phần tử bọc ngoài cùng cho ít nhất 2 khối giao diện ngang hàng (`<header>` và `<section>`).
+3. Tính toán và hiển thị trực tiếp bên trong `{}`:
+   - Nhiệt độ quy đổi sang độ F bằng công thức `temperature * 1.8 + 32`.
+   - Tỷ lệ hoàn thành công việc theo phần trăm (`Math.round((completedCount / tasksCount) * 100)`).
+4. Tạo kiểu bằng **inline `style={{ ... }}`** thay đổi linh hoạt dựa trên giá trị biến:
+   - Nếu `temperature >= 32`: màu chữ nhiệt độ là `#dc2626` (đỏ); ngược lại là `#0284c7` (xanh dương).
+   - Hiển thị trạng thái thời tiết bằng toán tử 3 ngôi (`isRaining ? "Có mưa - Nhớ mang áo mưa" : "Trời quang mây"`).
+
+---
+
+### Bài tập 5: Biểu mẫu đặt lịch tư vấn tĩnh (Thuộc tính `camelCase` & Thẻ tự đóng)
+Xây dựng component `BookingForm.jsx` mô phỏng form đăng ký tư vấn khóa học (chưa dùng state/sự kiện), tuân thủ nghiêm ngặt quy tắc JSX:
+
+1. Dùng `<form className="booking-form">` làm thẻ gốc.
+2. Bao gồm đầy đủ các trường nhập liệu sau, mỗi trường đều có cặp `<label htmlFor="...">` và `<input id="...">` khớp nhau:
+   - **Họ và tên:** `<input type="text" placeholder="Nhập họ tên" readOnly={false} />`
+   - **Số điện thoại:** `<input type="tel" maxLength={10} />`
+   - **Ngày dự kiến học:** `<input type="date" />`
+   - **Ghi chú thêm:** `<textarea rows={3} placeholder="Nhu cầu học tập..." />`
+3. Chèn một đường kẻ ngang `<hr />` tự đóng trước khu vực nút bấm.
+4. Thêm nút `<button type="submit" tabIndex={1}>Gửi đăng ký</button>` và nút `<button type="reset" tabIndex={2}>Làm mới</button>`.
+5. Kiểm tra trên trình duyệt:
+   - Không có bất kỳ cảnh báo nào về thuộc tính HTML (`for`, `class`, `maxlength`, `tabindex`, `readonly`) trong tab **Console**.
+   - Nhấp vào từng chữ của `<label>` để xác nhận con trỏ tự động nhảy vào đúng ô nhập liệu tương ứng.
+
+
+### Bài tập 6: Thẻ hóa đơn thanh toán nhanh (Kết hợp hàm phụ trợ trong JSX)
+Tạo component `QuickReceipt.jsx` để hiển thị tóm tắt một đơn hàng gồm 3 món cố định (lưu trong các biến/object riêng lẻ, chưa dùng `.map()`):
+
+1. Khai báo 3 object đại diện cho 3 món hàng (`item1`, `item2`, `item3`), mỗi object gồm `name`, `price`, `quantity`.
+2. Khai báo hằng số `VAT_RATE = 0.08` (thuế 8%) và `discountAmount = 20000`.
+3. Viết hàm phụ trợ `formatVND(number)` bên ngoài component để định dạng số tiền sang chuỗi có dấu phân cách hàng nghìn kèm `" đ"`.
+4. Trong JSX của `QuickReceipt`:
+   - Tính thành tiền từng món (`item.price * item.quantity`).
+   - Tính tổng tạm tính (`subTotal`), tiền thuế VAT (`subTotal * VAT_RATE`), và tổng thanh toán cuối cùng (`subTotal + vat - discountAmount`).
+   - Sử dụng `className` cho khung hóa đơn và `style={{ ... }}` cho dòng **Tổng thanh toán** (in đậm, cỡ chữ lớn, màu nổi bật).
+   - Nếu `discountAmount > 0`, hiển thị dòng giảm giá với màu chữ xanh lá (`#16a34a`).
