@@ -423,3 +423,157 @@ Tạo component `QuickReceipt.jsx` để hiển thị tóm tắt một đơn hà
    - Tính tổng tạm tính (`subTotal`), tiền thuế VAT (`subTotal * VAT_RATE`), và tổng thanh toán cuối cùng (`subTotal + vat - discountAmount`).
    - Sử dụng `className` cho khung hóa đơn và `style={{ ... }}` cho dòng **Tổng thanh toán** (in đậm, cỡ chữ lớn, màu nổi bật).
    - Nếu `discountAmount > 0`, hiển thị dòng giảm giá với màu chữ xanh lá (`#16a34a`).
+
+## BUỔI 4: FUNCTION COMPONENT VÀ TRUYỀN DỮ LIỆU QUA PROPS
+
+### 1. Lý thuyết & Giải thích
+
+#### 1.1. Function Component là gì?
+- Trong React hiện đại, **Component** là các khối xây dựng giao diện độc lập, có thể tái sử dụng nhiều lần (ví dụ: `Navbar`, `CourseCard`, `Button`, `Footer`).
+- Về bản chất kỹ thuật, **Function Component** là một hàm JavaScript thông thường nhận đầu vào là một đối tượng `props` và trả về cấu trúc giao diện **JSX**.
+- **Quy tắc đặt tên bắt buộc:** Tên Component phải viết hoa chữ cái đầu theo chuẩn **PascalCase** (ví dụ `MemberCard`, `UserAvatar`). Nếu viết thường (`memberCard`), React sẽ hiểu nhầm đó là một thẻ HTML tiêu chuẩn và không gọi hàm component.
+
+#### 1.2. Tư duy chia nhỏ giao diện (Component Composition)
+- Thay vì nhồi nhét toàn bộ trang web vào một file `App.jsx` dài hàng trăm dòng, lập trình viên tách giao diện thành các component nhỏ, mỗi component đảm nhận **một trách nhiệm rõ ràng** (Single Responsibility).
+- **Lợi ích:** Dễ đọc, dễ tái sử dụng ở nhiều màn hình khác nhau, dễ khoanh vùng sửa lỗi và thuận tiện làm việc nhóm.
+
+#### 1.3. Props (Properties) và Luồng dữ liệu một chiều
+- **Props** là cơ chế truyền dữ liệu từ **Component Cha** xuống **Component Con** thông qua các thuộc tính trên thẻ JSX (tương tự như truyền tham số vào hàm).
+- **Tính chất bất biến (Read-only / Immutability):** Component Con chỉ được phép **đọc** giá trị của `props` để hiển thị, **tuyệt đối không được tự ý gán lại hay sửa đổi** giá trị `props` nhận được.
+- **Luồng dữ liệu một chiều (One-way Data Flow):** Dữ liệu chỉ chảy theo một hướng từ trên xuống dưới (Cha $\rightarrow$ Con). Điều này giúp ứng dụng dễ kiểm soát và dự đoán luồng thay đổi dữ liệu.
+- **Destructuring & Default Props:** Nên phân rã (destructure) trực tiếp các thuộc tính ngay tại tham số hàm component và gán giá trị mặc định để tránh lỗi hiển thị khi component cha truyền thiếu dữ liệu.
+
+#### 1.4. Prop đặc biệt `children`
+- Mọi nội dung (văn bản, thẻ HTML, hoặc một component khác) được đặt **ở giữa cặp thẻ đóng mở** `<Card> ... </Card>` sẽ tự động được React gom lại và truyền vào component thông qua prop có tên là **`children`**.
+- `children` cực kỳ hữu ích khi xây dựng các component khung bao bọc (Wrapper, Modal, Card, Layout) mà nội dung bên trong mỗi nơi sử dụng lại khác nhau.
+
+---
+
+### 2. Code minh họa
+
+#### 2.1. Component nhỏ tái sử dụng (`src/components/SkillTag.jsx`)
+```jsx
+// Nhận props qua destructuring và đặt giá trị mặc định cho level
+function SkillTag({ name, level = "Cơ bản" }) {
+  const badgeStyle = {
+    display: "inline-block",
+    padding: "4px 10px",
+    marginRight: "6px",
+    marginBottom: "6px",
+    borderRadius: "999px",
+    fontSize: "12px",
+    backgroundColor: level === "Nâng cao" ? "#dbeafe" : "#f1f5f9",
+    color: level === "Nâng cao" ? "#1d4ed8" : "#334155",
+    fontWeight: 500,
+  };
+
+  return (
+    <span style={badgeStyle}>
+      {name} • {level}
+    </span>
+  );
+}
+
+export default SkillTag;
+```
+## 2.2. Component khung nhận cả Props thường lẫn children (src/components/MemberCard.jsx)
+JavaScript
+```jsx
+import SkillTag from "./SkillTag";
+
+function MemberCard({ avatar, fullName, position, bio, children }) {
+  return (
+    <article className="member-card">
+      <div className="member-header">
+        <img
+          src={avatar}
+          alt={`Ảnh của ${fullName}`}
+          className="member-avatar"
+        />
+        <div>
+          <h3 className="member-name">{fullName}</h3>
+          <p className="member-position">{position}</p>
+        </div>
+      </div>
+
+      <p className="member-bio">{bio}</p>
+
+      {/* Tái sử dụng component SkillTag bên trong MemberCard */}
+      <div className="member-skills">
+        <SkillTag level="Nâng cao" name="React"/>
+        <SkillTag name="JavaScript"/>
+      </div>
+
+      {/* Render phần nội dung tùy biến được truyền lồng bên trong thẻ */}
+      {children && <div className="member-actions">{children}</div>}
+    </article>
+  );
+}
+
+export default MemberCard;
+```
+## 2.3. Component Cha truyền dữ liệu xuống nhiều Component Con (src/App.jsx)
+```jsx
+import MemberCard from "./components/MemberCard";
+
+function App() {
+  return (
+    <main className="team-container">
+      <h1>Đội ngũ phát triển dự án</h1>
+
+      <div className="team-grid">
+        <MemberCard avatar="[https://via.placeholder.com/80](https://via.placeholder.com/80)" bio="Chuyên xây dựng kiến trúc giao diện React và tối ưu hiệu năng web." fullName="Nguyễn Minh Quân" position="Frontend Lead">
+          <a href="#github">GitHub</a>
+          <a href="#linkedin">LinkedIn</a>
+        </MemberCard>
+
+        <MemberCard avatar="[https://via.placeholder.com/80](https://via.placeholder.com/80)" bio="Thiết kế hệ thống Design System và trải nghiệm người dùng trên đa thiết bị." fullName="Lê Thu Hà" position="UI/UX Designer">
+          <a href="#behance">Behance</a>
+          <button type="button">Gửi lời nhắn</button>
+        </MemberCard>
+      </div>
+    </main>
+  );
+}
+
+export default App;
+```
+## 3. Bài tập thực hành Buổi 4
+## Bài tập 1: Component nút bấm đa năng (CustomButton.jsx)
+Tạo component CustomButton.jsx có thể tái sử dụng cho nhiều mục đích khác nhau trong ứng dụng:
+
+Nhận các props:
+
+variant (mặc định là "primary", hỗ trợ thêm "secondary" và "danger").
+
+size (mặc định là "md", hỗ trợ "sm" và "lg").
+
+disabled (mặc định là false).
+
+children (nội dung hiển thị bên trong nút, có thể là chữ hoặc icon + chữ).
+
+Áp dụng inline style hoặc className động để thay đổi màu nền và kích thước nút tương ứng với variant và size.
+
+Trong App.jsx, render ít nhất 4 nút với các tổ hợp variant, size, disabled và nội dung children khác nhau.
+
+## Bài tập 2: Hệ thống thẻ thông tin thành viên nhóm (SkillTag & MemberCard)
+Mở rộng ví dụ trên lớp để xây dựng hoàn chỉnh danh sách thành viên nhóm:
+
+Component SkillTag.jsx: Nhận name và level (mặc định "Cơ bản"), hiển thị nhãn kỹ năng gọn gàng.
+
+Component MemberCard.jsx:
+
+Nhận các props: avatar, fullName, position, email, skills (dưới dạng 3 biến riêng lẻ skill1, skill2, skill3 hoặc truyền trực tiếp qua children), và prop children.
+
+Hiển thị đầy đủ ảnh đại diện, họ tên, chức vụ, email và khu vực children ở chân thẻ.
+
+Trong App.jsx: Render ít nhất 3 thẻ <MemberCard /> với thông tin và các nút liên hệ (children) khác nhau cho từng người.
+
+## Bài tập 3: Khung cảnh báo thông minh (AlertBox.jsx) dùng children
+Xây dựng component AlertBox.jsx dùng để hiển thị thông báo trên giao diện:
+
+Nhận props type (mặc định "info", hỗ trợ "success", "warning", "error"), title (tiêu đề thông báo) và children (nội dung chi tiết bên trong).
+
+Tự động đổi màu viền, màu nền nhạt và biểu tượng tiền tố theo từng giá trị của type (ví dụ: "success" màu xanh lá, "warning" màu vàng cam, "error" màu đỏ, "info" màu xanh dương).
+
+Trong App.jsx, sử dụng <AlertBox> để bọc các nội dung phức tạp bên trong children (ví dụ: một đoạn văn kèm danh sách <ul><li> các lưu ý hoặc một nút bấm hành động).
