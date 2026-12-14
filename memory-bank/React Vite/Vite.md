@@ -937,3 +937,255 @@ Tạo component `RenderEdgeCasesDemo.jsx` (hoặc tách thành 2 phần rõ ràn
    - Trình bày câu trả lời ngắn gọn (khoảng 4–6 dòng) giải thích:
      - Vì sao `key` phải duy nhất và gắn với dữ liệu của từng item thay vì dùng `index` khi thứ tự phần tử có thể thay đổi (thêm đầu, xóa giữa, sắp xếp).
      - Vì sao `key` giúp React nhận diện đúng phần tử khi cập nhật danh sách (đặc biệt khi mỗi item có trạng thái riêng hoặc input/component con đi kèm).
+
+
+## BUỔI 6: LAB TỔNG HỢP GIAI ĐOẠN 1 — XÂY DỰNG TRANG DANH MỤC KHÓA HỌC TRỰC TUYẾN
+
+### 1. Mục tiêu & Tổng quan kiến thức áp dụng
+
+Buổi 6 là bài thực hành tổng hợp kết thúc **Giai đoạn 1 (Nền tảng Web, Vite, JSX & Component)**. Học viên không học thêm khái niệm lý thuyết mới mà kết hợp toàn bộ kiến thức từ Buổi 1 đến Buổi 5 để hoàn thiện một ứng dụng giao diện tĩnh có cấu trúc thư mục rõ ràng, tái sử dụng component hiệu quả và dữ liệu tách biệt khỏi giao diện:
+
+- **Buổi 1 (JavaScript ES6+):** Sử dụng `const`, Arrow Function, Destructuring, `.filter()`, `.map()`, Template Literals và ES Modules (`import` / `export`).
+- **Buổi 2 (Vite & Kiến trúc SPA):** Tổ chức thư mục `src/` chuẩn sạch (`data/`, `components/`, `App.jsx`, `App.css`), tận dụng HMR để phát triển nhanh và kiểm tra bản build bằng `npm run build`.
+- **Buổi 3 (JSX chuẩn quy tắc):** Viết JSX sạch lỗi (Fragment `<>...</>`, `className`, thẻ tự đóng `<img />`, `<input />`, biểu thức `{}` và `style={{ ... }}` hợp lệ).
+- **Buổi 4 (Component & Props):** Phân tách trang web thành các component độc lập (`Navbar`, `HeroBanner`, `CourseCard`, `CourseSection`, `Footer`), truyền dữ liệu một chiều qua `props`, đặt giá trị mặc định và sử dụng `children`.
+- **Buổi 5 (Conditional Rendering & List):** Lọc và render danh sách động bằng `.map()` kèm `key={course.id}`, xử lý giao diện có điều kiện (giá miễn phí, giá giảm, huy hiệu nổi bật, danh sách rỗng).
+
+---
+
+### 2. Kiến trúc thư mục & Sơ đồ luồng dữ liệu
+
+#### 2.1. Cấu trúc thư mục chuẩn của dự án
+```text
+buoi6-course-catalog/
+├── index.html
+├── package.json
+├── public/
+└── src/
+    ├── data/
+    │   └── mockCourses.js        # Dữ liệu mẫu danh sách khóa học
+    ├── components/
+    │   ├── Navbar.jsx            # Thanh điều hướng trên cùng
+    │   ├── HeroBanner.jsx        # Khu vực giới thiệu đầu trang (nhận children)
+    │   ├── CourseCard.jsx        # Thẻ hiển thị 1 khóa học
+    │   ├── CourseSection.jsx     # Khu vực danh mục chứa nhiều CourseCard
+    │   └── Footer.jsx            # Chân trang
+    ├── App.jsx                   # Component gốc điều phối dữ liệu & bố cục
+    ├── App.css                   # Định dạng giao diện cho toàn trang
+    └── main.jsx                  # Điểm khởi chạy React
+```
+## 2.2. Luồng truyền dữ liệu từ trên xuống dưới (One-way Data Flow)
+```text
+mockCourses.js (Mảng dữ liệu gốc)
+       │
+       ▼
+    App.jsx (Lọc dữ liệu bằng .filter() thành các nhóm)
+       │
+       ├──► <CourseSection courses="{featuredCourses}" title="Khóa học Nổi bật"/>
+       │           │
+       │           ▼ (.map() với key={course.id})
+       │      <CourseCard course="{course}"/>
+       │
+       └──► <CourseSection courses="{freeCourses}" title="Khóa học Miễn phí"/>
+                   │
+                   ▼ (.map() với key={course.id})
+              <CourseCard course="{course}"/>
+```
+## 3. Code khung tham khảo (Boilerplate & Mẫu thành phần)
+## 3.1. Tệp dữ liệu mẫu (src/data/mockCourses.js)
+```jsx
+export const COURSES = [
+  {
+    id: "react-vite-01",
+    title: "React & Vite Thực Chiến Từ Zero",
+    category: "Frontend",
+    instructor: "Nguyễn Minh Quân",
+    price: 790000,
+    originalPrice: 1200000,
+    rating: 4.9,
+    studentsCount: 1240,
+    isBestseller: true,
+    thumbnail: "[https://via.placeholder.com/400x220?text=React+Vite](https://via.placeholder.com/400x220?text=React+Vite)",
+  },
+  {
+    id: "js-es6-02",
+    title: "JavaScript ES6+ Nền Tảng Cho Lập Trình Web",
+    category: "Programming",
+    instructor: "Lê Thu Hà",
+    price: 0,
+    originalPrice: 0,
+    rating: 4.8,
+    studentsCount: 3420,
+    isBestseller: true,
+    thumbnail: "[https://via.placeholder.com/400x220?text=JavaScript+ES6](https://via.placeholder.com/400x220?text=JavaScript+ES6)",
+  },
+  {
+    id: "css-grid-03",
+    title: "Làm Chủ Flexbox & CSS Grid Hiện Đại",
+    category: "UI/UX",
+    instructor: "Trần Hoàng Nam",
+    price: 0,
+    originalPrice: 350000,
+    rating: 4.7,
+    studentsCount: 2150,
+    isBestseller: false,
+    thumbnail: "[https://via.placeholder.com/400x220?text=CSS+Layout](https://via.placeholder.com/400x220?text=CSS+Layout)",
+  },
+  {
+    id: "git-workflow-04",
+    title: "Git & GitHub Làm Việc Nhóm Chuyên Nghiệp",
+    category: "DevOps",
+    instructor: "Phạm Quốc Bảo",
+    price: 290000,
+    originalPrice: 450000,
+    rating: 4.6,
+    studentsCount: 890,
+    isBestseller: false,
+    thumbnail: "[https://via.placeholder.com/400x220?text=Git+Workflow](https://via.placeholder.com/400x220?text=Git+Workflow)",
+  },
+];
+```
+## 3.2. Component thẻ khóa học (src/components/CourseCard.jsx)
+```jsx
+function formatVND(amount) {
+  return `${amount.toLocaleString("vi-VN")} ₫`;
+}
+
+function CourseCard({ course }) {
+  const {
+    title,
+    category,
+    instructor,
+    price,
+    originalPrice,
+    rating,
+    studentsCount,
+    isBestseller,
+    thumbnail,
+  } = course;
+
+  const isFree = price === 0;
+  const hasDiscount = originalPrice > price;
+
+  return (
+    <article className="course-card">
+      <div className="course-thumb-wrapper">
+        <img src={thumbnail} alt={title} className="course-thumb" />
+        <span className="course-category">{category}</span>
+        {isBestseller && <span className="course-badge">Bán chạy</span>}
+      </div>
+
+      <div className="course-body">
+        <h3 className="course-title">{title}</h3>
+        <p className="course-instructor">Giảng viên: {instructor}</p>
+
+        <div className="course-meta">
+          <span>⭐ {rating}</span>
+          <span>({studentsCount.toLocaleString("vi-VN")} học viên)</span>
+        </div>
+
+        <div className="course-footer">
+          <div className="course-prices">
+            <span
+              className="price-current"
+              style={{ color: isFree ? "#16a34a" : "#dc2626", fontWeight: 700 }}
+            >
+              {isFree ? "MIỄN PHÍ" : formatVND(price)}
+            </span>
+
+            {hasDiscount && (
+              <span className="price-original">{formatVND(originalPrice)}</span>
+            )}
+          </div>
+
+          <button type="button" className="btn-detail">
+            Xem chi tiết
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export default CourseCard;
+```
+## 3.3. Component khu vực danh mục (src/components/CourseSection.jsx)
+```jsx
+import CourseCard from "./CourseCard";
+
+function CourseSection({ title, subtitle, courses = [] }) {
+  return (
+    <section className="course-section">
+      <div className="section-header">
+        <h2>{title}</h2>
+        {subtitle && <p>{subtitle}</p>}
+      </div>
+
+      {courses.length === 0 ? (
+        <p className="empty-message">Hiện chưa có khóa học nào trong mục này.</p>
+      ) : (
+        <div className="course-grid">
+          {courses.map((course) => (
+            <CourseCard course="{course}" key="{course.id}"/>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default CourseSection;
+```
+
+## 4. Đề bài Lab Tổng hợp Buổi 6 (Thực hành trên lớp & Nộp bài)
+Yêu cầu 1: Khởi tạo dự án & Dữ liệu mẫu
+Tạo dự án React Vite mới có tên buoi6-course-catalog, dọn dẹp các tệp mẫu không cần thiết trong src/.
+
+Tạo file src/data/mockCourses.js chứa danh sách ít nhất 8 khóa học thuộc nhiều danh mục khác nhau (ví dụ: Frontend, Backend, UI/UX, DevOps).
+
+Đảm bảo dữ liệu có đủ các trường hợp để kiểm thử giao diện:
+
+Ít nhất 3 khóa học có isBestseller: true.
+
+Ít nhất 2 khóa học miễn phí (price: 0).
+
+Ít nhất 2 khóa học có giảm giá (originalPrice > price) và ít nhất 1 khóa học không giảm giá (originalPrice === price).
+
+Yêu cầu 2: Xây dựng đầy đủ 5 Component giao diện
+Navbar.jsx: Hiển thị tên/logo nền tảng, danh sách 3–4 liên kết điều hướng tĩnh (Trang chủ, Khóa học, Lộ trình, Liên hệ) và một ô <input type="search" placeholder="Tìm kiếm khóa học..." /> (giao diện tĩnh, chưa cần xử lý tìm kiếm).
+
+HeroBanner.jsx: Nhận props title, description và children. Hiển thị phần giới thiệu đầu trang nổi bật và render children ở khu vực nút hành động (ví dụ nút "Khám phá ngay" và "Nhận tư vấn").
+
+CourseCard.jsx: Hiển thị ảnh khóa học, danh mục, tiêu đề, tên giảng viên, điểm đánh giá, số lượng học viên và khu vực giá:
+
+Nếu price === 0: hiển thị chữ "MIỄN PHÍ" màu xanh lá (#16a34a).
+
+Nếu price > 0: hiển thị giá bán định dạng tiền Việt (₫).
+
+Nếu originalPrice > price: hiển thị thêm giá gốc bị gạch ngang (text-decoration: line-through) và tính phần trăm giảm giá (ví dụ -34%).
+
+Nếu isBestseller === true: hiển thị huy hiệu "Bán chạy" bằng toán tử &&.
+
+CourseSection.jsx: Nhận title, subtitle và mảng courses. Xử lý trường hợp mảng rỗng bằng thông báo thân thiện; nếu có dữ liệu thì render lưới các <CourseCard key={course.id} />.
+
+Footer.jsx: Nhận prop brandName (mặc định "EduVite Academy") và hiển thị thông tin bản quyền kèm danh sách liên kết nhanh.
+
+Yêu cầu 3: Lắp ráp trang hoàn chỉnh trong App.jsx & Định dạng CSS
+Trong App.jsx, sử dụng .filter() để tạo ra các danh sách con từ mảng dữ liệu gốc (không làm biến đổi mảng gốc):
+
+Khu vực 1: "Khóa học Nổi bật" (isBestseller === true).
+
+Khu vực 2: "Khóa học Miễn phí" (price === 0).
+
+Khu vực 3: "Tất cả Khóa học" (toàn bộ danh sách).
+
+Tái sử dụng cùng component <CourseSection /> cho cả 3 khu vực trên.
+
+Viết CSS trong src/App.css sử dụng CSS Grid (grid-template-columns: repeat(auto-fill, minmax(260px, 1fr))) để các thẻ khóa học tự động căn đều và co giãn đẹp mắt trên nhiều kích thước màn hình.
+
+Yêu cầu 4: Tiêu chí nghiệm thu (Checklist tự kiểm tra)
+[ ] Không có bất kỳ lỗi hoặc cảnh báo nào (như thiếu key, sai className, sai htmlFor) trong DevTools Console.
+
+[ ] Các component được tách đúng trách nhiệm, không viết dồn toàn bộ giao diện vào App.jsx.
+
+[ ] Chạy thành công lệnh npm run build sinh ra thư mục dist/ mà không gặp lỗi biên dịch.
