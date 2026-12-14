@@ -577,3 +577,363 @@ Nhận props type (mặc định "info", hỗ trợ "success", "warning", "error
 Tự động đổi màu viền, màu nền nhạt và biểu tượng tiền tố theo từng giá trị của type (ví dụ: "success" màu xanh lá, "warning" màu vàng cam, "error" màu đỏ, "info" màu xanh dương).
 
 Trong App.jsx, sử dụng <AlertBox> để bọc các nội dung phức tạp bên trong children (ví dụ: một đoạn văn kèm danh sách <ul><li> các lưu ý hoặc một nút bấm hành động).
+
+## BUỔI 5: RENDERING CÓ ĐIỀU KIỆN & DANH SÁCH (LIST & KEY)
+
+### 1. Lý thuyết & Giải thích
+
+#### 1.1. Rendering có điều kiện (Conditional Rendering)
+Trong thực tế, giao diện thay đổi tùy theo trạng thái hoặc dữ liệu đầu vào (ví dụ: người dùng đã đăng nhập hay chưa, còn hàng hay hết hàng, danh sách có phần tử hay đang rỗng). Trong JSX, bạn có thể áp dụng các mẫu sau:
+
+- **Câu lệnh `if / else` hoặc Early Return trước `return`:**
+  - Dùng khi điều kiện quyết định trả về một giao diện khác hẳn ngay từ đầu component.
+  - Ví dụ: kiểm tra nếu mảng dữ liệu rỗng thì `return <p>Không có dữ liệu</p>;` sớm để các đoạn code phía sau không cần kiểm tra lại.
+- **Toán tử điều kiện 3 ngôi (`dieuKien ? giaoDienDung : giaoDienSai`):**
+  - Là biểu thức nên đặt được trực tiếp bên trong `{}` của JSX.
+  - Phù hợp khi cần chọn hiển thị **một trong hai** trạng thái (ví dụ: `"Còn hàng"` hoặc `"Hết hàng"`).
+- **Toán tử logic AND (`dieuKien && giaoDienHienThi`):**
+  - Trong JavaScript, biểu thức `A && B` trả về `B` nếu `A` truthy, hoặc trả về `A` nếu `A` falsy.
+  - Phù hợp khi muốn **hiển thị một khối giao diện nếu điều kiện đúng, và không hiển thị gì nếu sai**.
+  - **Cảnh báo số `0`:** Nếu điều kiện là biểu thức số (như `items.length && <List />`) và `items.length` bằng `0`, React sẽ render số `0` lên giao diện. Luôn viết điều kiện so sánh rõ ràng để trả về boolean, ví dụ: `items.length > 0 && <List />`.
+
+#### 1.2. Render danh sách với `.map()`
+- JSX không render trực tiếp một mảng các object dữ liệu thô, nhưng có thể render một **mảng các phần tử JSX**.
+- Phương thức `.map()` nhận từng phần tử của mảng dữ liệu đầu vào và trả về một mảng mới gồm các phần tử JSX tương ứng.
+
+#### 1.3. Thuộc tính `key` và cơ chế cập nhật DOM của React
+- Khi dùng `.map()` để tạo danh sách phần tử JSX, phần tử gốc ở mỗi lần lặp **bắt buộc** phải có thuộc tính `key` với giá trị duy nhất và ổn định trong phạm vi danh sách đó (thường là `item.id` từ dữ liệu).
+- **Vai trò của `key`:** Giúp React phân biệt chính xác phần tử nào đã thêm mới, giữ nguyên, thay đổi vị trí hoặc bị xóa giữa hai lần render. Nhờ đó, React cập nhật DOM hiệu quả hơn và tránh lỗi lệch dữ liệu/trạng thái trên từng item.
+- **Lưu ý về `key`:**
+  - `key` chỉ dùng nội bộ cho React quản lý danh sách, không tự truyền xuống thành một prop thông thường tên là `key` bên trong component con (nếu component con cần giá trị đó, hãy truyền thêm một prop khác, ví dụ `id={item.id}`).
+  - Tránh dùng `index` của mảng làm `key` khi danh sách có thể bị thêm, xóa, lọc hoặc sắp xếp lại thứ tự.
+
+---
+
+### 2. Code minh họa
+
+#### 2.1. Kết hợp Early Return, toán tử 3 ngôi, toán tử `&&` và `.map()` (`src/components/ProductCatalog.jsx`)
+```jsx
+function formatVND(amount) {
+  return `${amount.toLocaleString("vi-VN")} ₫`;
+}
+
+function ProductCatalog({ products }) {
+  // 1. Early return khi danh sách trống hoặc chưa có dữ liệu
+  if (!products || products.length === 0) {
+    return (
+      <div className="empty-state">
+        <p>Hiện chưa có sản phẩm nào để hiển thị.</p>
+      </div>
+    );
+  }
+
+  return (
+    <section className="catalog-section">
+      <h2>Danh sách sản phẩm ({products.length})</h2>
+
+      <div className="product-grid">
+        {/* 2. Duyệt mảng bằng .map() và gắn key duy nhất bằng product.id */}
+        {products.map((product) => {
+          const isOutOfStock = product.stock === 0;
+
+          return (
+            <article
+              key={product.id}
+              className="product-card"
+              style={{ opacity: isOutOfStock ? 0.6 : 1 }}
+            >
+              <h3>{product.name}</h3>
+
+              {/* 3. Toán tử && với biểu thức so sánh rõ ràng */}
+              {product.isFeatured && (
+                <span className="badge-featured">Nổi bật</span>
+              )}
+
+              {/* 4. Toán tử 3 ngôi cho trạng thái miễn phí / có phí */}
+              <p className="product-price">
+                {product.price === 0 ? "Miễn phí" : formatVND(product.price)}
+              </p>
+
+              {/* 5. Toán tử 3 ngôi cho tình trạng tồn kho */}
+              <p className="product-stock">
+                {isOutOfStock
+                  ? "Tạm hết hàng"
+                  : `Còn ${product.stock} sản phẩm`}
+              </p>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+export default ProductCatalog;
+```
+## 2.2. Truyền dữ liệu danh sách từ App.jsx
+```jsx
+import ProductCatalog from "./components/ProductCatalog";
+import "./App.css";
+
+const SAMPLE_PRODUCTS = [
+  {
+    id: "p-101",
+    name: "Chuột không dây Silent",
+    price: 290000,
+    stock: 12,
+    isFeatured: true,
+  },
+  {
+    id: "p-102",
+    name: "Bàn phím cơ 65%",
+    price: 1150000,
+    stock: 0,
+    isFeatured: false,
+  },
+  {
+    id: "p-103",
+    name: "Tài liệu ôn tập ES6 PDF",
+    price: 0,
+    stock: 50,
+    isFeatured: true,
+  },
+];
+
+function App() {
+  return (
+    <main className="app-wrapper">
+      <ProductCatalog products="{SAMPLE_PRODUCTS}"/>
+    </main>
+  );
+}
+
+export default App;
+```
+## 33. Bài tập thực hành Buổi 5
+## Bài tập 1: Danh sách khóa học với điều kiện hiển thị đa dạng
+Tạo component CourseList.jsx nhận vào prop courses (mảng các object gồm id, title, instructor, price, isBestseller, seatsLeft):
+
+Nếu courses rỗng (courses.length === 0), hiển thị thông báo "Không tìm thấy khóa học phù hợp." bằng early return.
+
+Dùng .map() render danh sách khóa học với key={course.id}.
+
+Áp dụng hiển thị có điều kiện cho từng khóa học:
+
+Nếu course.price === 0: hiển thị "MIỄN PHÍ"; ngược lại hiển thị giá tiền định dạng VND.
+
+Dùng && để hiển thị nhãn "Bán chạy" khi course.isBestseller === true.
+
+Dùng toán tử 3 ngôi để hiển thị "Hết chỗ" nếu course.seatsLeft === 0, hoặc "Còn [seatsLeft] chỗ" nếu còn chỗ.
+
+## Bài tập 2: Bảng danh sách công việc / nhiệm vụ (TaskList.jsx)
+Tạo component TaskList.jsx nhận prop tasks (mảng object gồm id, title, priority, completed):
+
+Nếu không có công việc nào, hiển thị thông báo trống kèm gợi ý thêm công việc.
+
+Render từng mục công việc với key={task.id}:
+
+Nếu task.completed === true: gạch ngang tiêu đề (textDecoration: "line-through") và hiển thị trạng thái "Hoàn thành".
+
+Nếu task.completed === false: hiển thị trạng thái "Đang làm".
+
+Nếu task.priority === "high": hiển thị thêm nhãn cảnh báo "Ưu tiên cao" bằng toán tử &&.
+
+Trong App.jsx, thử truyền lần lượt: một mảng có dữ liệu, một mảng rỗng [], và một mảng có các id trùng nhau để quan sát cảnh báo key trên Console.
+
+## Bài tập 3: Thử nghiệm các trường hợp key và bẫy số 0
+Tạo một component thử nghiệm nhỏ trong App.jsx để kiểm chứng sự khác nhau khi dùng items.length && <p>...</p> so với items.length > 0 && <p>...</p> khi items = [].
+
+Giải thích ngắn gọn lý do tại sao key nên là định danh duy nhất của từng phần tử (như id) thay vì dùng chỉ số index khi danh sách có thể thay đổi thứ tự hoặc xóa phần tử.
+
+
+## BUỔI 5: RENDERING CÓ ĐIỀU KIỆN & DANH SÁCH (LIST & KEY)
+
+### 1. Lý thuyết & Giải thích
+
+#### 1.1. Rendering có điều kiện (Conditional Rendering)
+Trong thực tế, giao diện thay đổi tùy theo trạng thái hoặc dữ liệu đầu vào (ví dụ: người dùng đã đăng nhập hay chưa, còn hàng hay hết hàng, danh sách có phần tử hay đang rỗng). Trong JSX, bạn có thể áp dụng các mẫu sau:
+
+- **Câu lệnh `if / else` hoặc Early Return trước `return`:**
+  - Dùng khi điều kiện quyết định trả về một giao diện khác hẳn ngay từ đầu component.
+  - Ví dụ: kiểm tra nếu mảng dữ liệu rỗng thì `return <p>Không có dữ liệu</p>;` sớm để các đoạn code phía sau không cần kiểm tra lại.
+- **Toán tử điều kiện 3 ngôi (`dieuKien ? giaoDienDung : giaoDienSai`):**
+  - Là biểu thức nên đặt được trực tiếp bên trong `{}` của JSX.
+  - Phù hợp khi cần chọn hiển thị **một trong hai** trạng thái (ví dụ: `"Còn hàng"` hoặc `"Hết hàng"`).
+- **Toán tử logic AND (`dieuKien && giaoDienHienThi`):**
+  - Trong JavaScript, biểu thức `A && B` trả về `B` nếu `A` truthy, hoặc trả về `A` nếu `A` falsy.
+  - Phù hợp khi muốn **hiển thị một khối giao diện nếu điều kiện đúng, và không hiển thị gì nếu sai**.
+  - **Cảnh báo số `0`:** Nếu điều kiện là biểu thức số (như `items.length && <List />`) và `items.length` bằng `0`, React sẽ render số `0` lên giao diện. Luôn viết điều kiện so sánh rõ ràng để trả về boolean, ví dụ: `items.length > 0 && <List />`.
+
+#### 1.2. Render danh sách với `.map()`
+- JSX không render trực tiếp một mảng các object dữ liệu thô, nhưng có thể render một **mảng các phần tử JSX**.
+- Phương thức `.map()` nhận từng phần tử của mảng dữ liệu đầu vào và trả về một mảng mới gồm các phần tử JSX tương ứng.
+
+#### 1.3. Thuộc tính `key` và cơ chế cập nhật DOM của React
+- Khi dùng `.map()` để tạo danh sách phần tử JSX, phần tử gốc ở mỗi lần lặp **bắt buộc** phải có thuộc tính `key` với giá trị duy nhất và ổn định trong phạm vi danh sách đó (thường là `item.id` từ dữ liệu).
+- **Vai trò của `key`:** Giúp React phân biệt chính xác phần tử nào đã thêm mới, giữ nguyên, thay đổi vị trí hoặc bị xóa giữa hai lần render. Nhờ đó, React cập nhật DOM hiệu quả hơn và tránh lỗi lệch dữ liệu/trạng thái trên từng item.
+- **Lưu ý về `key`:**
+  - `key` chỉ dùng nội bộ cho React quản lý danh sách, không tự truyền xuống thành một prop thông thường tên là `key` bên trong component con (nếu component con cần giá trị đó, hãy truyền thêm một prop khác, ví dụ `id={item.id}`).
+  - Tránh dùng `index` của mảng làm `key` khi danh sách có thể bị thêm, xóa, lọc hoặc sắp xếp lại thứ tự.
+
+---
+
+### 2. Code minh họa
+
+#### 2.1. Kết hợp Early Return, toán tử 3 ngôi, toán tử `&&` và `.map()` (`src/components/ProductCatalog.jsx`)
+
+```jsx
+function formatVND(amount) {
+  return `${amount.toLocaleString("vi-VN")} ₫`;
+}
+
+function ProductCatalog({ products }) {
+  // 1. Early return khi danh sách trống hoặc chưa có dữ liệu
+  if (!products || products.length === 0) {
+    return (
+      <div className="empty-state">
+        <p>Hiện chưa có sản phẩm nào để hiển thị.</p>
+      </div>
+    );
+  }
+
+  return (
+    <section className="catalog-section">
+      <h2>Danh sách sản phẩm ({products.length})</h2>
+
+      <div className="product-grid">
+        {/* 2. Duyệt mảng bằng .map() và gắn key duy nhất bằng product.id */}
+        {products.map((product) => {
+          const isOutOfStock = product.stock === 0;
+
+          return (
+            <article
+              key={product.id}
+              className="product-card"
+              style={{ opacity: isOutOfStock ? 0.6 : 1 }}
+            >
+              <h3>{product.name}</h3>
+
+              {/* 3. Toán tử && với biểu thức so sánh rõ ràng */}
+              {product.isFeatured && (
+                <span className="badge-featured">Nổi bật</span>
+              )}
+
+              {/* 4. Toán tử 3 ngôi cho trạng thái miễn phí / có phí */}
+              <p className="product-price">
+                {product.price === 0 ? "Miễn phí" : formatVND(product.price)}
+              </p>
+
+              {/* 5. Toán tử 3 ngôi cho tình trạng tồn kho */}
+              <p className="product-stock">
+                {isOutOfStock
+                  ? "Tạm hết hàng"
+                  : `Còn ${product.stock} sản phẩm`}
+              </p>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+export default ProductCatalog;
+```
+## 2.2. Truyền dữ liệu danh sách từ App.jsx
+``` jsx
+import ProductCatalog from "./components/ProductCatalog";
+import "./App.css";
+
+const SAMPLE_PRODUCTS = [
+  {
+    id: "p-101",
+    name: "Chuột không dây Silent",
+    price: 290000,
+    stock: 12,
+    isFeatured: true,
+  },
+  {
+    id: "p-102",
+    name: "Bàn phím cơ 65%",
+    price: 1150000,
+    stock: 0,
+    isFeatured: false,
+  },
+  {
+    id: "p-103",
+    name: "Tài liệu ôn tập ES6 PDF",
+    price: 0,
+    stock: 50,
+    isFeatured: true,
+  },
+];
+
+function App() {
+  return (
+    <main className="app-wrapper">
+      <ProductCatalog products="{SAMPLE_PRODUCTS}"/>
+    </main>
+  );
+}
+
+export default App;
+```
+
+## 3. Bài tập thực hành Buổi 5
+Bài tập 1: Danh sách khóa học với điều kiện hiển thị đa dạng
+Tạo component CourseList.jsx nhận vào prop courses (mảng các object gồm id, title, instructor, price, isBestseller, seatsLeft):
+
+Nếu courses rỗng (courses.length === 0), hiển thị thông báo "Không tìm thấy khóa học phù hợp." bằng early return.
+
+Dùng .map() render danh sách khóa học với key={course.id}.
+
+Áp dụng hiển thị có điều kiện cho từng khóa học:
+
+Nếu course.price === 0: hiển thị "MIỄN PHÍ"; ngược lại hiển thị giá tiền định dạng VND.
+
+Dùng && để hiển thị nhãn "Bán chạy" khi course.isBestseller === true.
+
+Dùng toán tử 3 ngôi để hiển thị "Hết chỗ" nếu course.seatsLeft === 0, hoặc "Còn [seatsLeft] chỗ" nếu còn chỗ.
+
+## Bài tập 2: Bảng danh sách công việc / nhiệm vụ (TaskList.jsx)
+Tạo component TaskList.jsx nhận prop tasks (mảng object gồm id, title, priority, completed):
+
+Nếu không có công việc nào, hiển thị thông báo trống kèm gợi ý thêm công việc.
+
+Render từng mục công việc với key={task.id}:
+
+Nếu task.completed === true: gạch ngang tiêu đề (textDecoration: "line-through") và hiển thị trạng thái "Hoàn thành".
+
+Nếu task.completed === false: hiển thị trạng thái "Đang làm".
+
+Nếu task.priority === "high": hiển thị thêm nhãn cảnh báo "Ưu tiên cao" bằng toán tử &&.
+
+Trong App.jsx, thử truyền lần lượt: một mảng có dữ liệu, một mảng rỗng [], và một mảng có các id trùng nhau để quan sát cảnh báo key trên Console.
+
+#### Bài tập 3: Kiểm chứng bẫy số `0` trong Conditional Rendering và ảnh hưởng của `key` khi render danh sách
+
+Tạo component `RenderEdgeCasesDemo.jsx` (hoặc tách thành 2 phần rõ ràng trong `src/components/RenderEdgeCasesDemo.jsx`) và nhúng vào `App.jsx` để thực hành kiểm tra trực tiếp trên giao diện và DevTools Console:
+
+1. **Phần A — Kiểm chứng bẫy số `0` với toán tử `&&`:**
+   - Khai báo biến `notifications = []` (mảng rỗng, nên `notifications.length` bằng `0`) và `unreadCount = 0`.
+   - Hiển thị song song 2 khối so sánh để học viên tự quan sát sự khác biệt:
+     - **Cách viết dễ mắc bẫy:** `{notifications.length && <p>Bạn có thông báo mới</p>}` và `{unreadCount && <span>Chưa đọc</span>}`.
+     - **Cách viết an toàn (trả về boolean rõ ràng):** `{notifications.length > 0 && <p>Bạn có thông báo mới</p>}` và `{unreadCount > 0 && <span>Chưa đọc</span>}`.
+   - Ghi chú lại kết quả hiển thị thực tế trên trình duyệt khi mảng rỗng và biến đếm bằng `0`, giải thích vì sao số `0` xuất hiện ở cách viết thứ nhất.
+
+2. **Phần B — So sánh `key` dùng `id` duy nhất và `key` dùng `index` của mảng:**
+   - Tạo mảng mẫu gồm ít nhất 3 phần tử có `id` rõ ràng, ví dụ:
+     ```jsx
+     const initialTags = [
+       { id: "tag-react", label: "React" },
+       { id: "tag-vite", label: "Vite" },
+       { id: "tag-jsx", label: "JSX" },
+     ];
+     ```
+   - Render danh sách theo 2 cách (hoặc 2 khối riêng biệt):
+     - Khối 1 dùng `key={item.id}`.
+     - Khối 2 dùng `key={index}` từ tham số thứ hai của `.map((item, index) => ...)`.
+   - Thử tạo một mảng khác có **cùng các nhãn** nhưng **bị chèn thêm 1 phần tử ở đầu mảng** (ví dụ thêm `{ id: "tag-es6", label: "ES6+" }` vào đầu) và kiểm tra Console của trình duyệt xem có cảnh báo thiếu/trùng `key` hay không.
+   - Trình bày câu trả lời ngắn gọn (khoảng 4–6 dòng) giải thích:
+     - Vì sao `key` phải duy nhất và gắn với dữ liệu của từng item thay vì dùng `index` khi thứ tự phần tử có thể thay đổi (thêm đầu, xóa giữa, sắp xếp).
+     - Vì sao `key` giúp React nhận diện đúng phần tử khi cập nhật danh sách (đặc biệt khi mỗi item có trạng thái riêng hoặc input/component con đi kèm).
