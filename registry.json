@@ -107,7 +107,21 @@
     "items": [
       {
         "slug": "Vite",
-        "title": "Vite for React"
+        "title": "Vite for React foundation"
+      },
+      {
+        "slug": "VitePart2",
+        "title": "Vite for React state&interaction"
+      }
+    ]
+  },
+  {
+    "category": "Back-End Design",
+    "folder": "Architectural Design",
+    "items": [
+      {
+        "slug": "Architectural Style and Design For BE",
+        "title": "Architectural Style and Design For Back-End"
       }
     ]
   }
