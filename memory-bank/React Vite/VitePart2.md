@@ -161,3 +161,164 @@ Dùng useState(false) để quản lý trạng thái mở/đóng (isOpen).
 Khi click vào thanh tiêu đề câu hỏi, đảo trạng thái isOpen và đổi ký hiệu mũi tên (+ / − hoặc ▼ / ▲).
 Chỉ hiển thị phần answer khi isOpen === true.
 Trong App.jsx, tạo một mảng gồm 4 cặp câu hỏi/trả lời về React & Vite, dùng .map() để render danh sách các <FaqItem key={item.id} />.
+
+## BUỔI 8: CẬP NHẬT STATE VỚI OBJECT & ARRAY (IMMUTABILITY)
+
+### 1. Lý thuyết & Giải thích
+
+#### 1.1. Vì sao không được mutate (sửa trực tiếp) Object và Array trong State?
+- Ở Buổi 7, khi làm việc với kiểu nguyên thủy (`number`, `boolean`, `string`), mỗi lần gọi `setState` ta tạo ra giá trị mới.
+- Với **Object** và **Array**, JavaScript lưu theo **tham chiếu (reference)**. Nếu bạn viết `user.name = "An"; setUser(user);` hoặc `items.push(newItem); setItems(items);`, tham chiếu trong bộ nhớ **không đổi**.
+- React so sánh tham chiếu cũ và mới (`Object.is`) để quyết định re-render. Khi tham chiếu không đổi, React có thể **bỏ qua re-render** hoặc gây ra lỗi khó lần vết (stale UI, mất đồng bộ giữa các component).
+
+#### 1.2. Tư duy bất biến (Immutability) và Spread Operator (`...`)
+- **Nguyên tắc:** Luôn tạo ra một **bản sao mới** (object mới / array mới) với phần dữ liệu đã thay đổi, sau đó mới truyền bản sao đó vào `setState`.
+- **Cập nhật Object:**
+  ```jsx
+  setProfile((prev) => ({
+    ...prev,
+    city: "Cần Thơ", // Ghi đè thuộc tính cần đổi
+  }));
+  ```
+
+Cập nhật Nested Object (object lồng nhau): Copy từng cấp từ ngoài vào trong để tránh làm hỏng cấp con đang chia sẻ tham chiếu.
+
+## 1.3. Các thao tác chuẩn với Array trong State (tránh push, pop, splice, sort trực tiếp)
+Thêm phần tử: [...arr, newItem] (cuối) hoặc [newItem, ...arr] (đầu).
+Xóa phần tử: arr.filter((item) => item.id !== targetId).
+Sửa một phần tử: arr.map((item) => (item.id === targetId ? { ...item, done: !item.done } : item)).
+Sắp xếp an toàn: [...arr].sort((a, b) => a.price - b.price) (clone trước khi sort).
+## 2. Code minh họa
+## 2.1. Cập nhật Object & Nested Object (src/components/ProfileEditor.jsx)
+```jsx
+import { useState } from "react";
+
+function ProfileEditor() {
+  const [profile, setProfile] = useState({
+    fullName: "Nguyễn Minh Khoa",
+    role: "Frontend Developer",
+    preferences: {
+      newsletter: true,
+      compactMode: false,
+    },
+  });
+
+  const handleToggleNewsletter = () => {
+    setProfile((prev) => ({
+      ...prev,
+      preferences: {
+        ...prev.preferences,
+        newsletter: !prev.preferences.newsletter,
+      },
+    }));
+  };
+
+  const handlePromote = () => {
+    setProfile((prev) => ({
+      ...prev,
+      role: "Senior Frontend Engineer",
+    }));
+  };
+
+  return (
+    <section className="card">
+      <h3>{profile.fullName}</h3>
+      <p>Vai trò: {profile.role}</p>
+      <p>
+        Nhận bản tin: {profile.preferences.newsletter ? "Bật" : "Tắt"} | Chế độ
+        gọn: {profile.preferences.compactMode ? "Bật" : "Tắt"}
+      </p>
+
+      <div className="btn-group">
+        <button type="button" onClick={handlePromote}>
+          Cập nhật chức danh
+        </button>
+        <button type="button" onClick={handleToggleNewsletter}>
+          Đổi trạng thái bản tin
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export default ProfileEditor;
+```
+## 2.2. Thao tác Array bất biến (src/components/BookmarkManager.jsx)
+```jsx
+import { useState } from "react";
+
+const INITIAL_BOOKMARKS = [
+  { id: "bm-1", title: "Vite Build Docs", starred: false },
+  { id: "bm-2", title: "React Rules of Hooks", starred: true },
+];
+
+function BookmarkManager() {
+  const [bookmarks, setBookmarks] = useState(INITIAL_BOOKMARKS);
+
+  const handleAddBookmark = () => {
+    const nextIndex = bookmarks.length + 1;
+    const newItem = {
+      id: `bm-${Date.now()}`,
+      title: `Tài liệu ghi chú #${nextIndex}`,
+      starred: false,
+    };
+    setBookmarks((prev) => [...prev, newItem]);
+  };
+
+  const handleToggleStar = (id) => {
+    setBookmarks((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, starred: !item.starred } : item
+      )
+    );
+  };
+
+  const handleRemove = (id) => {
+    setBookmarks((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  return (
+    <section className="card">
+      <h3>Danh sách dấu trang ({bookmarks.length})</h3>
+      <button type="button" onClick={handleAddBookmark}>
+        + Thêm dấu trang
+      </button>
+
+      <ul>
+        {bookmarks.map((item) => (
+          <li key={item.id}>
+            <span>
+              {item.starred ? "★" : "☆"} {item.title}
+            </span>
+            <button type="button" onClick={() => handleToggleStar(item.id)}>
+              Đổi sao
+            </button>
+            <button type="button" onClick={() => handleRemove(item.id)}>
+              Xóa
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export default BookmarkManager;
+```
+
+## 3. Bài tập thực hành Buổi 8
+## Bài tập 1: Giỏ hàng mini với số lượng & tổng tiền (MiniCart.jsx)
+Khởi tạo state cart là mảng các sản phẩm (id, name, price, quantity).
+Cài đặt 3 thao tác bất biến: tăng số lượng (+), giảm số lượng (-, xóa khỏi giỏ nếu giảm về 0 hoặc khóa ở 1 tùy chọn), và xóa hẳn một món.
+Tính tổng số lượng và tổng tiền trực tiếp từ cart trong lúc render (không tạo thêm state thừa cho tổng tiền).
+
+## Bài tập 2: Bộ lọc & Sắp xếp danh sách thẻ kỹ năng (SkillFilterBoard.jsx)
+Khởi tạo mảng object gồm id, name, level ("beginner" | "intermediate" | "advanced"), pinned.
+Thêm nút bật/tắt pinned bằng .map(), xóa mục bằng .filter(), và sắp xếp theo tên A–Z bằng [...list].sort(...) để không làm đổi mảng gốc.
+## Bài tập 3: Kiểm chứng lỗi Mutate trực tiếp (MutationTrapNote.jsx)
+Tạo một ví dụ ghi chú ngắn (hoặc comment giải thích kèm thử nghiệm) so sánh việc dùng array.push() rồi gọi setState(array) với việc dùng [...array, item].
+Ghi lại hiện tượng giao diện không cập nhật ngay khi click lần đầu hoặc cập nhật sai thứ tự sau khi thao tác.
+<ElicitationsGroup message="Để tiếp tục mạch Giai đoạn 2:">
+  <Elicitation label="Soạn nội dung Buổi 9 về Controlled Forms" query="Buổi 9"/>
+  <Elicitation label="Mở rộng bài tập 1 thành giỏ hàng có mã giảm giá" query="Mở rộng bài tập 1 Buổi 8 thành giỏ hàng có áp dụng mã giảm giá"/>
+</ElicitationsGroup>
