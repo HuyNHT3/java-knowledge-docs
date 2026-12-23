@@ -20,19 +20,23 @@
 - state: Giá trị trạng thái hiện tại (dùng để hiển thị trong JSX).
 - setState: Hàm dùng để cập nhật state. Tuyệt đối không gán trực tiếp kiểu state = newValue, luôn phải gọi setState(newValue).
 - initialValue: Giá trị khởi tạo ban đầu (số, chuỗi, boolean, mảng, object...).
+
 ## 1.3. Quy tắc sử dụng Hook (Rules of Hooks)
 Chỉ gọi ở cấp cao nhất (Top-level): Đặt useState ngay bên trong thân function component; không đặt trong vòng lặp for, câu lệnh điều kiện if hay hàm lồng nhau.
 Chỉ gọi trong React Function Component (hoặc Custom Hook).
+
 ## 1.4. Cơ chế cập nhật bất đồng bộ & Functional Update
 Khi gọi setCount(count + 1) nhiều lần liên tiếp trong cùng một hàm xử lý sự kiện, React gộp các lần cập nhật (batching) và cả 3 lần có thể đọc cùng một giá trị count cũ.
 Giải pháp chuẩn: Khi giá trị mới phụ thuộc vào giá trị trước đó, hãy truyền vào một callback function (Functional Update):
 setCount((prevCount) => prevCount + 1);
+
 ## 1.5. Xử lý sự kiện (Event Handling) trong JSX
 Tên sự kiện viết theo chuẩn camelCase: onClick, onChange, onSubmit, onMouseEnter, onKeyDown...
 Truyền vào tham chiếu hàm (function reference), không gọi hàm ngay lập tức khi render:
 Đúng: <button onClick={handleIncrement}>Tăng</button>
 Đúng (khi cần truyền tham số): <button onClick={() => handleAdd(5)}>+5</button>
 Sai: <button onClick={handleIncrement()}>Tăng</button> (gây gọi hàm ngay khi render, dễ tạo vòng lặp vô tận).
+
 ## 2. Code minh họa
 ## 2.1. Bộ đếm tương tác & Functional Update (src/components/CounterDemo.jsx)
 ```jsx
@@ -322,3 +326,200 @@ Ghi lại hiện tượng giao diện không cập nhật ngay khi click lần �
   <Elicitation label="Soạn nội dung Buổi 9 về Controlled Forms" query="Buổi 9"/>
   <Elicitation label="Mở rộng bài tập 1 thành giỏ hàng có mã giảm giá" query="Mở rộng bài tập 1 Buổi 8 thành giỏ hàng có áp dụng mã giảm giá"/>
 </ElicitationsGroup>
+
+## BUỔI 9: CONTROLLED FORMS & XỬ LÝ BIỂU MẪU TRONG REACT
+
+### 1. Lý thuyết & Giải thích
+
+#### 1.1. Controlled Component là gì?
+- Trong HTML thuần, các thẻ biểu mẫu như `<input>`, `<textarea>`, `<select>` tự lưu trữ giá trị nội bộ bên trong DOM.
+- Trong React, **Controlled Component** là kỹ thuật đưa **React state làm nguồn chân lý duy nhất (Single Source of Truth)** cho giá trị của ô nhập liệu:
+  - Thuộc tính `value` (hoặc `checked` đối với checkbox/radio) được gắn với `state`.
+  - Sự kiện `onChange` cập nhật lại `state` mỗi khi người dùng gõ hoặc chọn giá trị mới.
+- **Lợi ích:** Dễ kiểm soát định dạng dữ liệu ngay khi gõ, dễ validate trước khi submit, dễ reset form và dễ đồng bộ dữ liệu giữa nhiều thành phần trên cùng màn hình.
+
+#### 1.2. Quản lý nhiều trường nhập liệu bằng một Object State
+- Thay vì khai báo 5–10 biến `useState` rời rạc cho từng ô `<input>`, bạn có thể gom chúng vào một object state duy nhất `formData`.
+- Gắn thuộc tính `name` cho từng thẻ input trùng với tên key trong `formData`, sau đó dùng **Computed Property Name** (`[name]: value`) để viết **một hàm `handleChange` duy nhất**:
+```jsx
+  const handleChange = (e) => {
+    const { name, type, value, checked } = e.target;
+    setFormData((prev) => ({
+      ...prev,
+      [name]: type === "checkbox" ? checked : value,
+    }));
+  };
+```
+## 1.3. Xử lý sự kiện onSubmit và ngăn tải lại trang
+Mặc định khi bấm nút `<button type="submit">` trong thẻ `<form>`, trình duyệt sẽ tải lại toàn bộ trang, làm mất toàn bộ React state.
+Luôn gọi e.preventDefault() ở dòng đầu tiên của hàm handleSubmit để chặn hành vi mặc định đó và xử lý dữ liệu bằng JavaScript.
+## 1.4. Các lưu ý quan trọng khi làm Form trong React
+Checkbox: Dùng checked={formData.agree} thay vì value, và đọc e.target.checked trong onChange.
+Radio button: Dùng checked={formData.role === "student"} để React xác định nút nào đang được chọn.
+Thẻ `<select>`: Đặt value={formData.level} trực tiếp trên thẻ `<select>` (không dùng thuộc tính selected trên thẻ `<option>`).
+Nhãn `<label>`: Trong JSX phải dùng htmlFor thay cho for để liên kết với id của input.
+## 2. Code minh họa
+## 2.1. Form đăng ký khóa học đầy đủ (src/components/CourseRegistrationForm.jsx)
+```jsx
+import { useState } from "react";
+
+const INITIAL_FORM = {
+  fullName: "",
+  email: "",
+  course: "react-vite",
+  studyMode: "online",
+  agreeTerms: false,
+};
+
+function CourseRegistrationForm() {
+  const [formData, setFormData] = useState(INITIAL_FORM);
+  const [error, setError] = useState("");
+  const [submittedData, setSubmittedData] = useState(null);
+
+  const handleChange = (e) => {
+    const { name, type, value, checked } = e.target;
+    setFormData((prev) => ({
+      ...prev,
+      [name]: type === "checkbox" ? checked : value,
+    }));
+    // Xóa thông báo lỗi cũ ngay khi người dùng sửa lại
+    if (error) setError("");
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+
+    // Kiểm tra hợp lệ cơ bản (Basic Validation)
+    if (!formData.fullName.trim()) {
+      setError("Vui lòng nhập họ và tên.");
+      return;
+    }
+    if (!formData.email.includes("@")) {
+      setError("Email không hợp lệ.");
+      return;
+    }
+    if (!formData.agreeTerms) {
+      setError("Bạn cần đồng ý với điều khoản đăng ký.");
+      return;
+    }
+
+    setSubmittedData(formData);
+    setFormData(INITIAL_FORM); // Reset form về trạng thái ban đầu
+  };
+
+  return (
+    <section className="card">
+      <h2>Đăng ký khóa học</h2>
+
+      <form onSubmit={handleSubmit} className="form-stack">
+        <div className="form-group">
+          <label htmlFor="fullName">Họ và tên</label>
+          <input
+            id="fullName"
+            name="fullName"
+            type="text"
+            placeholder="Ví dụ: Nguyễn Minh Anh"
+            value={formData.fullName}
+            onChange={handleChange}
+          />
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="email">Email</label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            placeholder="minhanh@example.com"
+            value={formData.email}
+            onChange={handleChange}
+          />
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="course">Chọn khóa học</label>
+          <select
+            id="course"
+            name="course"
+            value={formData.course}
+            onChange={handleChange}
+          >
+            <option value="react-vite">React & Vite Thực Chiến</option>
+            <option value="js-es6">JavaScript ES6+ Nền Tảng</option>
+            <option value="ui-ux">Thiết kế giao diện UI/UX</option>
+          </select>
+        </div>
+
+        <div className="form-group">
+          <span>Hình thức học:</span>
+          <label>
+            <input
+              type="radio"
+              name="studyMode"
+              value="online"
+              checked={formData.studyMode === "online"}
+              onChange={handleChange}
+            />
+            Online
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="studyMode"
+              value="offline"
+              checked={formData.studyMode === "offline"}
+              onChange={handleChange}
+            />
+            Offline tại lớp
+          </label>
+        </div>
+
+        <div className="form-group">
+          <label>
+            <input
+              type="checkbox"
+              name="agreeTerms"
+              checked={formData.agreeTerms}
+              onChange={handleChange}
+            />
+            Tôi đồng ý với nội quy và điều khoản khóa học
+          </label>
+        </div>
+
+        {error && <p style={{ color: "#dc2626", margin: 0 }}>{error}</p>}
+
+        <button type="submit">Gửi đăng ký</button>
+      </form>
+
+      {submittedData && (
+        <div className="success-box" style={{ marginTop: "16px" }}>
+          <h4>Đăng ký thành công!</h4>
+          <p>
+            Học viên: <strong>{submittedData.fullName}</strong> (
+            {submittedData.email}) — Hình thức: {submittedData.studyMode}
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default CourseRegistrationForm;
+```
+## 3. Bài tập thực hành Buổi 9
+## Bài tập 1: Form tạo công việc mới (AddTaskForm.jsx)
+Tạo form gồm 3 trường controlled:
+title (input[type="text"]): tên công việc (bắt buộc nhập, tối thiểu 3 ký tự).
+priority (select): "low" | "medium" | "high".
+note (textarea): ghi chú thêm (không bắt buộc).
+Khi bấm Thêm công việc:
+Validate nếu title.trim().length < 3 thì hiển thị thông báo lỗi màu đỏ ngay dưới ô nhập.
+Nếu hợp lệ, thêm object công việc mới (id: Date.now()) vào danh sách state hiển thị ngay bên dưới form và reset form về rỗng.
+## Bài tập 2: Form đăng nhập có nút Ẩn/Hiện mật khẩu (LoginForm.jsx)
+Quản lý state email, password và showPassword (boolean).
+Thêm nút bấm cạnh ô mật khẩu để đổi thuộc tính type của ô nhập giữa "password" và "text".
+Vô hiệu hóa nút Đăng nhập (disabled) khi email.trim() === "" hoặc password.length < 6.
+## Bài tập 3: Thanh tìm kiếm & lọc kết hợp trên danh sách khóa học (CourseSearchBar.jsx)
+Kết hợp một ô `<input type="search">` (state keyword) và một `<select>` chọn danh mục ("all" | "Frontend" | "Backend" | "UI/UX").
+Hiển thị danh sách khóa học được lọc tức thì theo cả keyword (không phân biệt hoa/thường) lẫn danh mục đã chọn ngay trong lúc render (không tạo thêm state phụ cho mảng kết quả lọc).
+Nếu không tìm thấy khóa học nào khớp điều kiện, hiển thị thông báo trống kèm nút "Xóa bộ lọc" để reset keyword và danh mục về mặc định.
