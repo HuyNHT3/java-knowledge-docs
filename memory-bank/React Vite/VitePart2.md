@@ -523,3 +523,148 @@ Vô hiệu hóa nút Đăng nhập (disabled) khi email.trim() === "" hoặc pas
 Kết hợp một ô `<input type="search">` (state keyword) và một `<select>` chọn danh mục ("all" | "Frontend" | "Backend" | "UI/UX").
 Hiển thị danh sách khóa học được lọc tức thì theo cả keyword (không phân biệt hoa/thường) lẫn danh mục đã chọn ngay trong lúc render (không tạo thêm state phụ cho mảng kết quả lọc).
 Nếu không tìm thấy khóa học nào khớp điều kiện, hiển thị thông báo trống kèm nút "Xóa bộ lọc" để reset keyword và danh mục về mặc định.
+
+
+## BUỔI 10: LIFTING STATE UP & TRUYỀN DỮ LIỆU NGƯỢC (CALLBACK PROPS)
+
+### 1. Lý thuyết & Giải thích
+
+#### 1.1. Bài toán thực tế: Hai Component "anh em" cần dùng chung dữ liệu
+- Ở Buổi 4, ta đã biết dữ liệu trong React chảy theo **một chiều (One-way Data Flow)** từ Cha xuống Con qua `props`.
+- Tuy nhiên, trong ứng dụng thực tế sẽ thường xuyên gặp tình huống:
+  - `SearchBar` (Component Con A) cho người dùng nhập từ khóa.
+  - `CourseList` (Component Con B) cần từ khóa đó để lọc và hiển thị danh sách.
+  - Hoặc `CartSummary` và `ProductList` cùng cần biết tổng số lượng món trong giỏ hàng.
+- Hai component ngang hàng (siblings) **không thể truyền trực tiếp state cho nhau**.
+
+#### 1.2. Kỹ thuật Lifting State Up (Đưa State lên Component Cha gần nhất)
+- **Giải pháp chuẩn của React:** Di chuyển (lift) state dùng chung lên **component cha gần nhất** chứa cả hai component con đó.
+- Component Cha sẽ đóng vai trò là **nguồn chân lý duy nhất (Single Source of Truth)**:
+  - Truyền **giá trị state** xuống cho các component con cần hiển thị/đọc dữ liệu.
+  - Truyền **hàm cập nhật (callback prop)** xuống cho các component con có nhiệm vụ thay đổi dữ liệu.
+
+#### 1.3. Callback Props (Truyền tín hiệu từ Con lên Cha)
+- Vì React không hỗ trợ truyền dữ liệu trực tiếp ngược lên cha, ta truyền **một hàm** từ Cha xuống Con qua `props` (thường đặt tên bắt đầu bằng `on...`, ví dụ `onAddToCart`, `onKeywordChange`, `onDeleteTask`).
+- Khi người dùng tương tác ở Component Con (click nút, gõ phím, submit form), Component Con sẽ **gọi hàm đó** và truyền dữ liệu cần gửi làm tham số. Hàm nằm ở Component Cha sẽ chạy và gọi `setState`.
+
+#### 1.4. Phân biệt State cần lưu và Derived State (Dữ liệu dẫn xuất)
+- **Không tạo state thừa** cho những giá trị có thể tính trực tiếp từ state/props hiện có (ví dụ: không cần `filteredCourses` hay `totalPrice` làm `useState` riêng).
+- Hãy tính toán chúng trực tiếp ngay trong thân component khi render:
+  ```jsx
+  const filteredCourses = courses.filter((c) =>
+    c.title.toLowerCase().includes(keyword.toLowerCase())
+  );
+
+
+## 2. Code minh họa
+## 2.1. Component Con A — Ô tìm kiếm (src/components/SearchBar.jsx)
+```jsx
+// Nhận giá trị hiện tại (value) và hàm callback (onChange) từ Component Cha
+function SearchBar({ keyword, onKeywordChange, onClear }) {
+  return (
+    <div className="search-bar">
+      <input
+        type="search"
+        placeholder="Tìm theo tên khóa học..."
+        value={keyword}
+        onChange={(e) => onKeywordChange(e.target.value)}
+      />
+      {keyword && (
+        <button type="button" onClick={onClear}>
+          Xóa
+        </button>
+      )}
+    </div>
+  );
+}
+
+export default SearchBar;
+```
+## 2.2. Component Con B — Danh sách hiển thị (src/components/CourseList.jsx)
+```jsx
+function CourseList({ courses, onSelectCourse }) {
+  if (courses.length === 0) {
+    return <p>Không tìm thấy khóa học nào khớp với từ khóa.</p>;
+  }
+
+  return (
+    <ul className="course-list">
+      {courses.map((course) => (
+        <li key={course.id} className="course-item">
+          <span>
+            <strong>{course.title}</strong> ({course.category})
+          </span>
+          <button type="button" onClick={() => onSelectCourse(course)}>
+            Chọn khóa học
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default CourseList;
+```
+## 2.3. Component Cha — Nơi giữ State dùng chung (src/App.jsx)
+
+```jsx
+import { useState } from "react";
+import SearchBar from "./components/SearchBar";
+import CourseList from "./components/CourseList";
+
+const ALL_COURSES = [
+  { id: "c-1", title: "React & Vite Thực Chiến", category: "Frontend" },
+  { id: "c-2", title: "JavaScript ES6+ Nền Tảng", category: "Frontend" },
+  { id: "c-3", title: "Node.js & Express API", category: "Backend" },
+];
+
+function App() {
+  // Lifting State Up: App giữ cả từ khóa tìm kiếm và khóa học đang chọn
+  const [keyword, setKeyword] = useState("");
+  const [selectedCourse, setSelectedCourse] = useState(null);
+
+  // Derived State: Lọc trực tiếp khi render, không tạo thêm useState thừa
+  const filteredCourses = ALL_COURSES.filter((course) =>
+    course.title.toLowerCase().includes(keyword.trim().toLowerCase())
+  );
+
+  return (
+    <main className="app-container">
+      <h1>Tra cứu khóa học</h1>
+
+      <SearchBar keyword="{keyword}" onClear="{()" onKeywordChange="{setKeyword}"> setKeyword("")}
+      />
+
+      {selectedCourse && (
+        <p className="selected-banner">
+          Bạn đang chọn: <strong>{selectedCourse.title}</strong>
+        </p>
+      )}
+
+      <CourseList courses="{filteredCourses}" onSelectCourse="{setSelectedCourse}"/>
+    </main>
+  );
+}
+export default App;
+```
+
+## 3. Bài tập thực hành Buổi 10
+## Bài tập 1: Bộ chuyển đổi nhiệt độ đồng bộ (TemperatureConverter.jsx)
+
+Tạo 2 component con CelsiusInput.jsx và FahrenheitInput.jsx:
+
+Đưa state nhiệt độ lên component cha TemperatureConverter.jsx (lưu giá trị và đơn vị vừa nhập, hoặc lưu chuẩn hóa theo độ C).
+Khi người dùng gõ số vào ô Độ C, ô Độ F tự động cập nhật theo công thức F = (C * 9) / 5 + 32 và ngược lại (C = ((F - 32) * 5) / 9).
+Thêm dòng trạng thái ở Component Cha hiển thị: "Nước đang sôi" nếu nhiệt độ $\ge 100^\circ\text{C}$, "Nước đóng băng" nếu $\le 0^\circ\text{C}$, hoặc "Nước ở thể lỏng".
+
+## Bài tập 2: Chia tách ứng dụng Ghi chú / Todo Mini thành nhiều Component
+
+Từ bài tập ở Buổi 8–9, tách ứng dụng thành 3 component con giao tiếp qua component cha App.jsx:
+
+TodoForm.jsx: Chứa form nhập công việc mới, gọi onAddTodo(newTitle) để gửi dữ liệu lên App.
+TodoStats.jsx: Nhận todos từ App và hiển thị tổng số công việc, số việc đã hoàn thành, số việc còn lại (tính bằng Derived State).
+TodoList.jsx: Nhận todos, onToggleTodo(id), onDeleteTodo(id) để hiển thị và phát tín hiệu cập nhật ngược lên App.
+## Bài tập 3: Thanh điều hướng hiển thị số lượng giỏ hàng (HeaderCartDemo)
+Tạo Navbar.jsx hiển thị số lượng sản phẩm hiện có trong giỏ hàng (cartCount).
+Tạo ProductGrid.jsx chứa danh sách sản phẩm và nút "Thêm vào giỏ" (gọi callback onAddToCart(product)).
+Đưa state cartItems lên App.jsx để mỗi khi bấm "Thêm vào giỏ" ở ProductGrid, con số ở Navbar và tổng tiền ở CartSummary đều tự động đồng bộ ngay lập tức.
