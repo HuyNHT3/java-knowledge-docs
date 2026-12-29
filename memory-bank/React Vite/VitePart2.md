@@ -668,3 +668,243 @@ TodoList.jsx: Nhận todos, onToggleTodo(id), onDeleteTodo(id) để hiển th�
 Tạo Navbar.jsx hiển thị số lượng sản phẩm hiện có trong giỏ hàng (cartCount).
 Tạo ProductGrid.jsx chứa danh sách sản phẩm và nút "Thêm vào giỏ" (gọi callback onAddToCart(product)).
 Đưa state cartItems lên App.jsx để mỗi khi bấm "Thêm vào giỏ" ở ProductGrid, con số ở Navbar và tổng tiền ở CartSummary đều tự động đồng bộ ngay lập tức.
+
+
+## BUỔI 11: TỔNG QUAN KIẾN TRÚC STATE & FORM VALIDATION NÂNG CAO
+
+### 1. Lý thuyết & Giải thích
+
+#### 1.1. Nguyên tắc thiết kế State sạch (Clean State Architecture)
+Trước khi bước vào các bài toán phức tạp hơn, việc tổ chức state gọn gàng giúp tránh 80% lỗi giao diện không đồng bộ:
+- **Gom nhóm state liên quan:** Nếu 2 giá trị luôn thay đổi cùng lúc (ví dụ tọa độ `x, y` hoặc dữ liệu các trường trong một form), hãy gom thành một object thay vì tạo nhiều `useState` rời rạc.
+- **Tránh state mâu thuẫn (Contradictory State):** Thay vì dùng 2 boolean riêng `isLoading` và `isError` (dễ vô tình cùng là `true`), hãy dùng một biến `status` dạng chuỗi: `"idle" | "submitting" | "success" | "error"`.
+- **Tránh state dư thừa (Redundant State):** Không lưu vào state bất kỳ giá trị nào có thể suy ra ngay từ `props` hoặc `state` hiện có (ví dụ `fullName` từ `firstName + lastName`, `filteredList` từ `list + keyword`).
+- **Tránh nhân bản dữ liệu (Duplicate State):** Khi chọn một phần tử từ danh sách để xem/sửa, hãy lưu **`selectedId`** thay vì copy cả object vào state mới. Khi item gốc trong mảng đổi, dữ liệu hiển thị sẽ luôn mới nhất.
+
+#### 1.2. Form Validation theo trải nghiệm người dùng (UX-friendly Validation)
+Ở Buổi 9, ta mới validate đơn giản khi bấm **Submit**. Trong ứng dụng thực tế, ta kết hợp 2 cơ chế:
+- **State `errors` (Object lưu lỗi theo từng trường):** `{ fullName: "...", email: "...", phone: "..." }` giúp hiển thị thông báo lỗi **đúng ngay dưới ô bị sai**, thay vì gom thành 1 dòng chung.
+- **State `touched` (Object đánh dấu trường đã từng được tương tác / blur):**
+  - Chỉ hiển thị lỗi khi người dùng **đã rời khỏi ô đó (`onBlur`)** hoặc **đã bấm Submit**.
+  - Tránh trải nghiệm khó chịu khi người dùng vừa gõ chữ cái đầu tiên đã bị báo đỏ "Email không hợp lệ".
+
+#### 1.3. Quy trình Validate chuẩn bằng hàm thuần (Pure Function)
+Tách logic kiểm tra thành một hàm riêng `validateForm(values)` đặt **bên ngoài component**:
+- Đầu vào: object `values` hiện tại của form.
+- Đầu ra: object `errors` (chứa các key bị lỗi; nếu object rỗng `Object.keys(errors).length === 0` thì form hợp lệ).
+- Nhờ là hàm thuần, bạn có thể tái sử dụng dễ dàng ở cả `onBlur`, `onChange` (khi đã touched) và `onSubmit`.
+
+---
+
+### 2. Code minh họa
+
+#### 2.1. Form liên hệ & đăng ký có `errors`, `touched` và hàm `validate` tách riêng (`src/components/ValidatedSignupForm.jsx`)
+```jsx
+import { useState } from "react";
+
+const INITIAL_VALUES = {
+  fullName: "",
+  email: "",
+  phone: "",
+  password: "",
+  confirmPassword: "",
+};
+
+// Hàm thuần kiểm tra hợp lệ đặt ngoài component
+function validateSignup(values) {
+  const errors = {};
+
+  if (!values.fullName.trim()) {
+    errors.fullName = "Vui lòng nhập họ và tên.";
+  } else if (values.fullName.trim().length < 2) {
+    errors.fullName = "Họ và tên phải có ít nhất 2 ký tự.";
+  }
+
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!values.email.trim()) {
+    errors.email = "Vui lòng nhập email.";
+  } else if (!emailRegex.test(values.email)) {
+    errors.email = "Định dạng email không hợp lệ.";
+  }
+
+  const phoneRegex = /^0\d{9}$/;
+  if (!values.phone.trim()) {
+    errors.phone = "Vui lòng nhập số điện thoại.";
+  } else if (!phoneRegex.test(values.phone)) {
+    errors.phone = "Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0.";
+  }
+
+  if (values.password.length < 6) {
+    errors.password = "Mật khẩu phải có ít nhất 6 ký tự.";
+  }
+
+  if (values.confirmPassword !== values.password) {
+    errors.confirmPassword = "Mật khẩu xác nhận không khớp.";
+  }
+
+  return errors;
+}
+
+function ValidatedSignupForm() {
+  const [values, setValues] = useState(INITIAL_VALUES);
+  const [touched, setTouched] = useState({});
+  const [status, setStatus] = useState("idle"); // "idle" | "success"
+
+  // Derived State: Luôn tính errors từ values hiện tại, không cần lưu thừa vào useState
+  const errors = validateSignup(values);
+  const isValid = Object.keys(errors).length === 0;
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setValues((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+    if (status === "success") setStatus("idle");
+  };
+
+  const handleBlur = (e) => {
+    const { name } = e.target;
+    setTouched((prev) => ({
+      ...prev,
+      [name]: true,
+    }));
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+
+    // Đánh dấu tất cả các trường là đã touched để hiển thị toàn bộ lỗi nếu còn thiếu
+    setTouched({
+      fullName: true,
+      email: true,
+      phone: true,
+      password: true,
+      confirmPassword: true,
+    });
+
+    if (!isValid) return;
+
+    setStatus("success");
+    setValues(INITIAL_VALUES);
+    setTouched({});
+  };
+
+  return (
+    <section className="card">
+      <h2>Tạo tài khoản học viên</h2>
+
+      <form onSubmit={handleSubmit} className="form-stack" noValidate>
+        <div className="form-group">
+          <label htmlFor="fullName">Họ và tên</label>
+          <input
+            id="fullName"
+            name="fullName"
+            type="text"
+            value={values.fullName}
+            onChange={handleChange}
+            onBlur={handleBlur}
+          />
+          {touched.fullName && errors.fullName && (
+            <p className="error-text">{errors.fullName}</p>
+          )}
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="email">Email</label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            value={values.email}
+            onChange={handleChange}
+            onBlur={handleBlur}
+          />
+          {touched.email && errors.email && (
+            <p className="error-text">{errors.email}</p>
+          )}
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="phone">Số điện thoại</label>
+          <input
+            id="phone"
+            name="phone"
+            type="tel"
+            value={values.phone}
+            onChange={handleChange}
+            onBlur={handleBlur}
+          />
+          {touched.phone && errors.phone && (
+            <p className="error-text">{errors.phone}</p>
+          )}
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="password">Mật khẩu</label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            value={values.password}
+            onChange={handleChange}
+            onBlur={handleBlur}
+          />
+          {touched.password && errors.password && (
+            <p className="error-text">{errors.password}</p>
+          )}
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="confirmPassword">Nhập lại mật khẩu</label>
+          <input
+            id="confirmPassword"
+            name="confirmPassword"
+            type="password"
+            value={values.confirmPassword}
+            onChange={handleChange}
+            onBlur={handleBlur}
+          />
+          {touched.confirmPassword && errors.confirmPassword && (
+            <p className="error-text">{errors.confirmPassword}</p>
+          )}
+        </div>
+
+        <button type="submit">Đăng ký</button>
+      </form>
+
+      {status === "success" && (
+        <p className="success-text">Đăng ký tài khoản thành công!</p>
+      )}
+    </section>
+  );
+}
+
+export default ValidatedSignupForm;
+```
+
+# 3. Bài tập thực hành Buổi 11
+# Bài tập 1: Tối ưu lại State tránh Duplicate State (CoursePickerDemo.jsx)
+
+Cho một mảng courses (mỗi phần tử gồm id, title, price, seatsLeft) và nút "Giảm 1 chỗ trống" trên mỗi dòng:
+
+Lưu khóa học đang chọn bằng selectedCourseId (chuỗi ID) thay vì lưu cả object selectedCourse.
+Tính selectedCourse bằng courses.find((c) => c.id === selectedCourseId).
+Kiểm chứng: khi bấm "Giảm 1 chỗ trống" của khóa học đang được chọn, khung chi tiết bên dưới tự động cập nhật seatsLeft mới nhất mà không cần đồng bộ 2 state.
+# Bài tập 2: Form thêm sản phẩm có Validation từng trường (AddProductForm.jsx)
+
+Tạo form thêm sản phẩm gồm name, price, stock, category:
+
+Viết hàm thuần validateProduct(values) kiểm tra:
+name: bắt buộc, tối thiểu 3 ký tự.
+price: phải là số hợp lệ và lớn hơn hoặc bằng 0.
+stock: phải là số nguyên không âm.
+category: bắt buộc chọn một danh mục.
+Áp dụng state touched để chỉ hiện lỗi khi người dùng rời khỏi ô (onBlur) hoặc bấm Submit.
+Khi hợp lệ, gọi callback onAddProduct(newProduct) để đưa sản phẩm lên component cha và reset form về rỗng.
+# Bài tập 3: Thanh đo độ mạnh mật khẩu theo thời gian thực (PasswordStrengthField.jsx)
+Tạo một ô nhập mật khẩu controlled kèm thanh trạng thái đánh giá độ mạnh mật khẩu được tính bằng Derived State (không tạo useState riêng cho độ mạnh):
+Yếu: dưới 6 ký tự.
+Trung bình: từ 6–8 ký tự hoặc thiếu chữ hoa/số.
+Mạnh: từ 8 ký tự trở lên và có cả chữ hoa, chữ thường, chữ số.
+Hiển thị màu sắc tương ứng (đỏ / vàng cam / xanh lá) và danh sách các tiêu chí đã đạt hoặc chưa đạt ngay bên dưới ô nhập.
